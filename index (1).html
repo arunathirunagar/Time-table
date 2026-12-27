@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Placement prep timetable</title>
+<style>
+/* layout: header with progress per subject, then one card per day */
+:root{--bg:#f3f5fb;--card:#fff;--fg:#17203a;--mute:#5b647d;--line:#dce1ee;--ink:#2a3fb0;--done:#1c7a4f;--donebg:#e4f4ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131d;--card:#191e2c;--fg:#e8ebf5;--mute:#9aa3bd;--line:#2c3347;--ink:#93a4ff;--done:#6fd3a2;--donebg:#173327;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10131d;--card:#191e2c;--fg:#e8ebf5;--mute:#9aa3bd;--line:#2c3347;--ink:#93a4ff;--done:#6fd3a2;--donebg:#173327;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;font-size:26px;color:var(--ink)} p{margin:4px 0;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0}
+.stat,.day{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+progress{width:100%;height:8px;accent-color:var(--done)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.day{margin-bottom:10px}.day.today{border:2px solid var(--ink)}
+.day h2{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between}
+.day h2 span{color:var(--mute);font-weight:400}
+label{display:grid;grid-template-columns:20px 76px 1fr;gap:8px;align-items:start;padding:5px 6px;border-radius:6px}
+label small{color:var(--mute);padding-top:2px}
+label.on{background:var(--donebg)} label.on b{color:var(--done);text-decoration:line-through}
+label b{font-weight:500} input{width:18px;height:18px;margin:1px 0;accent-color:var(--done)}
+</style>
+<style>body{margin:0}</style></head><body>
+<main>
+<h1>Placement prep timetable</h1>
+<p>28 Dec 2026 to 27 Jan 2027</p>
+<p id="status" role="status"></p>
+<div class="stats" id="stats"></div>
+<div class="bar">
+<button data-f="all" aria-pressed="true">All days</button>
+<button data-f="pending" aria-pressed="false">Pending</button>
+<button data-f="today" aria-pressed="false">Today</button>
+</div>
+<div id="list"></div>
+</main>
+<script>
+const DATA=[["2026-12-28", "Basic programming & arrays", "Ratio & proportion", "Number series", "Parts of speech"], ["2026-12-29", "Strings, functions", "Average, profit & loss", "Coding-decoding", "Noun & pronoun"], ["2026-12-30", "Time & space complexity, STL", "Simple & compound interest", "Analogy", "Verbs & tenses"], ["2026-12-31", "Linear & binary search", "Pipes & cisterns", "Blood relations", "Subject-verb agreement"], ["2027-01-01", "Bubble, selection & insertion sort", "Time, speed & distance", "Direction sense", "Articles & prepositions"], ["2027-01-02", "Hashing, frequency counting", "Boats & streams", "Ranking & ordering", "Conjunctions"], ["2027-01-03", "Two pointers", "Mixture & alligation", "Seating arrangement", "Adjectives & adverbs"], ["2027-01-04", "Sliding window", "Problems on ages", "Puzzles", "Active & passive voice"], ["2027-01-05", "Prefix sum", "Partnership", "Syllogisms", "Direct & indirect speech"], ["2027-01-06", "Subarray problems", "Work & wages", "Data sufficiency", "Sentence correction"], ["2027-01-09", "Matrix problems", "Number system", "Venn diagrams", "Error detection"], ["2027-01-10", "Recursion", "Number series", "Word patterns", "Synonyms & antonyms"], ["2027-01-11", "Backtracking basics", "Permutation & combination", "Clocks & calendars", "Idioms & phrases"], ["2027-01-12", "Linked list", "Probability", "Revision", "Vocabulary"], ["2027-01-13", "Stacks", "Algebra & equations", "Revision", "Spelling"], ["2027-01-14", "Queues", "Geometry", "Revision", "Fill in the blanks"], ["2027-01-15", "Deque", "Mensuration", "Revision", "Sentence completion"], ["2027-01-16", "Greedy algorithms", "Clocks & calendars", "", "Sentence arrangement"], ["2027-01-17", "Binary search patterns", "Statistics", "", "Para jumbles"], ["2027-01-18", "Binary tree", "Data interpretation", "", "Paragraph completion"], ["2027-01-19", "Tree traversal", "Data sufficiency", "", "Reading comprehension"], ["2027-01-20", "Heaps & priority queue", "Revision", "", "Sentence formation"], ["2027-01-21", "Graph representation", "Revision", "", "Email writing"], ["2027-01-22", "BFS", "Revision", "", "Passage recall"], ["2027-01-23", "DFS", "Revision", "", "Revision"], ["2027-01-24", "Basic graph problems", "Revision", "", "Revision"], ["2027-01-25", "Advanced array problems", "", "", ""], ["2027-01-26", "Advanced binary search", "", "", ""], ["2027-01-27", "DP", "", "", ""]], SUB=["DSA","Quant","Reasoning","Verbal"];
+const $=id=>document.getElementById(id);
+const state={}, KEY="placement-timetable-2027";
+let filter="all", canEdit=false, ready=false;
+const n=new Date(), today=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");
+const fmt=d=>new Date(d+"T12:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
+const boxes={}, days={};
+DATA.forEach(([date,...t])=>{
+  const el=document.createElement("section");el.className="day"+(date===today?" today":"");
+  el.innerHTML="<h2>"+fmt(date)+(date===today?" · Today":"")+"<span></span></h2>";
+  boxes[date]={};
+  t.forEach((topic,i)=>{if(!topic)return;
+    const l=document.createElement("label");
+    l.innerHTML='<input type="checkbox" disabled><small></small><b></b>';
+    l.querySelector("small").textContent=SUB[i];l.querySelector("b").textContent=topic;
+    const c=l.querySelector("input");c.id=date+"-"+i;
+    c.onchange=()=>toggle(date,i,c.checked);
+    boxes[date][i]=c;el.append(l);
+  });
+  days[date]=el;$("list").append(el);
+});
+function render(){
+  const tot=[0,0,0,0],done=[0,0,0,0];let shown=0;
+  for(const [date] of DATA){
+    let a=0,b=0;
+    for(const i in boxes[date]){
+      const c=boxes[date][i],on=!!(state[date]&&state[date]["s"+i]);
+      c.checked=on;c.disabled=!(canEdit&&ready);c.parentElement.classList.toggle("on",on);
+      tot[i]++;b++;if(on){done[i]++;a++}
+    }
+    days[date].querySelector("span").textContent=a+"/"+b;
+    days[date].hidden=filter==="today"?date!==today:filter==="pending"?a===b:false;
+    if(!days[date].hidden)shown++;
+  }
+  const sum=x=>x.reduce((p,q)=>p+q,0);
+  $("stats").innerHTML=["Overall",...SUB].map((s,k)=>{const d=k?done[k-1]:sum(done),t=k?tot[k-1]:sum(tot);
+    return '<div class="stat">'+s+'<br><b>'+d+" / "+t+'</b><progress max="'+t+'" value="'+d+'"></progress></div>'}).join("");
+  $("empty")?.remove();
+  if(!shown){const p=document.createElement("p");p.id="empty";p.textContent=filter==="today"?"Nothing is scheduled for today. The plan runs 28 Dec to 27 Jan.":"All tasks are done.";$("list").append(p)}
+}
+function toggle(date,i,on){
+  state[date]={...state[date],["s"+i]:on};render();
+  try{localStorage.setItem(KEY,JSON.stringify(state));$("status").textContent="Saved in this browser."}
+  catch(e){$("status").textContent="This browser is not saving ticks. Try Chrome without private mode."}
+}
+document.querySelectorAll("button[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;
+  document.querySelectorAll("button[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
+render();
+try{Object.assign(state,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+canEdit=ready=true;$("status").textContent="Tick a topic when you finish it. Ticks are saved in this browser only.";render();
+window.addEventListener("storage",e=>{if(e.key===KEY){try{Object.assign(state,JSON.parse(e.newValue)||{})}catch(x){}render()}});
+</script>
+</body></html>
